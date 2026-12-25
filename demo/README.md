@@ -1,5 +1,29 @@
 # Dorothy film
 
+## The short cut (19.5 s, 1080p60)
+
+`film/cut.html` plays it interactively, `film/cut.js` is its engine. Motion blur is real: up to 24
+moments inside each frame's shutter are rendered in linear light and averaged.
+
+| Time | What happens | How the words arrive |
+|---|---|---|
+| 0:00 | A ride along a kolam line, which relaxes into the ring behind the goddess | |
+| 0:04 | She bursts into sand | the same grains pack into the headline |
+| 0:07 | The sand re-forms | Tamil becomes English, grain by grain |
+| 0:10 | The full stop swallows the frame: red world | a spinning phone uncovers each word as it passes |
+| 0:14 | The phone wipes red to paper: a mechanical counter | number drums dial 112, 14416 and 15100 |
+| 0:17 | The call button becomes the mark | the name comes out from behind it |
+
+```bash
+python3 demo/tools/soundtrack_cut.py demo/out/cut.wav
+```
+
+```bash
+node demo/tools/render_cut.cjs http://localhost:8790/cut.html demo/out/cut.wav demo/out/dorothy-cut.mp4 4
+```
+
+## The long film (60 s)
+
 A 60-second product film, built in code. Every frame is a pure function of time, so one engine
 gives you both the interactive film and a frame-exact MP4.
 
