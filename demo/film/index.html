@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dorothy Film</title>
+<meta name="claude:search" content="An interactive 60-second product film for Dorothy, a support platform for transgender people in Tamil Nadu. Play, scrub the timeline or jump between eight chapters, from a kolam thread and a goddess sculpture that crumbles to sand to the product, its Tamil and English AI, verified help and the support cycle. Dark cinematic 3D with a minimal hardware-style transport bar.">
+<style>
+  @font-face { font-family: Poppins; font-weight: 300; src: url(fonts/poppins-latin-300-normal.woff2) format("woff2"); }
+  @font-face { font-family: Poppins; font-weight: 400; src: url(fonts/poppins-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: Poppins; font-weight: 500; src: url(fonts/poppins-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: Poppins; font-weight: 600; src: url(fonts/poppins-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: Poppins; font-weight: 700; src: url(fonts/poppins-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url(fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url(fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Noto Sans Tamil"; font-weight: 400; src: url(fonts/noto-sans-tamil-tamil-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Noto Sans Tamil"; font-weight: 500; src: url(fonts/noto-sans-tamil-tamil-500-normal.woff2) format("woff2"); }
+
+  :root { --bg: #070707; --ink: #f3f1ee; --dim: #7d7a76; --line: rgba(243,241,238,.16); --red: #e1251b; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; font-family: "JetBrains Mono", ui-monospace, monospace; }
+  #wrap { position: fixed; inset: 0 0 88px 0; overflow: hidden; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 12px; letter-spacing: .2em; color: var(--dim); }
+  #loading b { color: var(--red); font-weight: 700; }
+
+  /* transport, in the spirit of a small synth */
+  #deck { position: fixed; left: 0; right: 0; bottom: 0; height: 88px; padding: 0 20px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; border-top: 1px solid var(--line); background: #0b0b0b; }
+  .keys { display: flex; gap: 8px; }
+  .key { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #151515; color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: inset 0 -3px 0 rgba(0,0,0,.6); transition: transform .12s, background .2s; }
+  .key:hover { background: #1c1c1c; }
+  .key:active { transform: translateY(1px); box-shadow: inset 0 -1px 0 rgba(0,0,0,.6); }
+  .key svg { width: 16px; height: 16px; }
+  .key.play { background: var(--red); border-color: var(--red); }
+  .key.on { color: var(--red); }
+  #track { position: relative; height: 44px; cursor: pointer; user-select: none; }
+  #segs { position: absolute; left: 0; right: 0; top: 18px; height: 8px; display: flex; gap: 4px; }
+  .sg { position: relative; height: 100%; background: rgba(243,241,238,.14); border-radius: 2px; overflow: hidden; }
+  .sg i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--red); }
+  .sg.done i { background: rgba(243,241,238,.75); }
+  #names { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 4px; font-size: 10px; letter-spacing: .14em; color: var(--dim); }
+  #names span { overflow: hidden; white-space: nowrap; text-overflow: clip; }
+  #names span.cur { color: var(--ink); }
+  #head { position: absolute; top: 12px; width: 2px; height: 20px; background: var(--ink); margin-left: -1px; pointer-events: none; }
+  #time { position: absolute; left: 0; right: 0; bottom: 0; font-size: 11px; color: var(--dim); display: flex; justify-content: space-between; letter-spacing: .1em; }
+  #hint { font-size: 10px; color: var(--dim); letter-spacing: .14em; line-height: 1.6; text-align: right; }
+  #hint b { color: var(--ink); font-weight: 500; }
+  .export #deck, .export #loading { display: none; }
+  .export #wrap { inset: 0; }
+  @media (max-width: 760px) { #hint { display: none; } #deck { grid-template-columns: auto 1fr; } }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="loading">LOADING <b>DOROTHY</b> FILM</div>
+<div id="deck">
+  <div class="keys">
+    <button class="key" id="prev" aria-label="Previous chapter"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="key play" id="play" aria-label="Play"><svg viewBox="0 0 16 16" fill="currentColor" id="playIcon"><path d="M4 2l10 6-10 6z"/></svg></button>
+    <button class="key" id="next" aria-label="Next chapter"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+    <button class="key on" id="snd" aria-label="Sound"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor" stroke="none"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5M13 3.5a6.5 6.5 0 0 1 0 9" id="waves"/></svg></button>
+  </div>
+  <div id="track"><div id="names"></div><div id="segs"></div><div id="head"></div><div id="time"><span id="tc">00:00</span><span>01:00</span></div></div>
+  <div id="hint"><b>SPACE</b> PLAY · <b>← →</b> CHAPTER<br><b>DRAG</b> TO SCRUB · <b>M</b> SOUND</div>
+</div>
+<audio id="music" src="film.mp3" preload="auto"></audio>
+<script type="module">
+  import { createFilm, CHAPTERS, DURATION, W, H } from "./film.js";
+  const exportMode = new URLSearchParams(location.search).has("export");
+  if (exportMode) document.documentElement.classList.add("export");
+  const stage = document.getElementById("stage");
+  const wrap = document.getElementById("wrap");
+  const fit = () => { const r = wrap.getBoundingClientRect(); stage.style.transform = `translate(-50%, -50%) scale(${Math.min(r.width / W, r.height / H)})`; };
+  addEventListener("resize", fit); fit();
+
+  const film = await createFilm(stage, { exportMode });
+  document.getElementById("loading").remove();
+  window.__film = film;
+  window.__ready = true;
+  if (exportMode) {
+    window.renderFrameJPEG = (t, q = 0.93) => film.frame(t).toDataURL("image/jpeg", q);
+  } else {
+    const audio = document.getElementById("music");
+    let t = 0, playing = false, last = 0, muted = false;
+    const segs = document.getElementById("segs"), names = document.getElementById("names"), head = document.getElementById("head"), track = document.getElementById("track");
+    CHAPTERS.forEach((c, i) => {
+      const len = (CHAPTERS[i + 1] ? CHAPTERS[i + 1].t : DURATION) - c.t;
+      const s = document.createElement("div"); s.className = "sg"; s.style.flex = len; s.innerHTML = "<i></i>"; segs.append(s);
+      const n = document.createElement("span"); n.style.flex = len; n.textContent = `${c.id} ${c.name}`; names.append(n);
+    });
+    const fmt = (x) => `00:${String(Math.floor(x)).padStart(2, "0")}`;
+    const sync = () => {
+      film.render(t);
+      CHAPTERS.forEach((c, i) => {
+        const end = CHAPTERS[i + 1] ? CHAPTERS[i + 1].t : DURATION;
+        const k = Math.min(1, Math.max(0, (t - c.t) / (end - c.t)));
+        segs.children[i].firstChild.style.width = k * 100 + "%";
+        segs.children[i].classList.toggle("done", k >= 1);
+        names.children[i].classList.toggle("cur", t >= c.t && t < end);
+      });
+      head.style.left = (t / DURATION) * 100 + "%";
+      document.getElementById("tc").textContent = fmt(t);
+    };
+    const setPlaying = (p) => {
+      playing = p;
+      document.getElementById("playIcon").innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+      if (p) { if (t >= DURATION) t = 0; audio.currentTime = t; audio.muted = muted; audio.play().catch(() => {}); last = performance.now(); }
+      else audio.pause();
+    };
+    const seek = (x) => { t = Math.min(DURATION, Math.max(0, x)); if (playing) audio.currentTime = t; sync(); };
+    const chapterAt = () => { let i = 0; CHAPTERS.forEach((c, k) => { if (t >= c.t - 0.01) i = k; }); return i; };
+    document.getElementById("play").onclick = () => setPlaying(!playing);
+    document.getElementById("prev").onclick = () => { const i = chapterAt(); seek(CHAPTERS[t - CHAPTERS[i].t > 1 ? i : Math.max(0, i - 1)].t); };
+    document.getElementById("next").onclick = () => { const i = chapterAt(); seek(CHAPTERS[Math.min(CHAPTERS.length - 1, i + 1)].t + 0.01); };
+    const snd = document.getElementById("snd");
+    snd.onclick = () => { muted = !muted; audio.muted = muted; snd.classList.toggle("on", !muted); document.getElementById("waves").style.opacity = muted ? 0 : 1; };
+    let drag = false;
+    const scrub = (e) => { const r = track.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * DURATION); };
+    track.addEventListener("pointerdown", (e) => { drag = true; track.setPointerCapture(e.pointerId); scrub(e); });
+    track.addEventListener("pointermove", (e) => drag && scrub(e));
+    track.addEventListener("pointerup", () => (drag = false));
+    addEventListener("keydown", (e) => {
+      if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
+      if (e.key === "ArrowRight") document.getElementById("next").click();
+      if (e.key === "ArrowLeft") document.getElementById("prev").click();
+      if (e.key === "m" || e.key === "M") snd.click();
+    });
+    // a little depth under the pointer
+    addEventListener("pointermove", (e) => {
+      const r = stage.getBoundingClientRect();
+      film.pointer.x = ((e.clientX - r.left) / r.width - 0.5) * 2;
+      film.pointer.y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      if (!playing) sync();
+    });
+    const tick = (now) => {
+      if (playing) {
+        // the picture keeps time; the music follows and is nudged back if it drifts
+        t += Math.min(0.1, (now - last) / 1000);
+        last = now;
+        const canSeek = audio.seekable.length > 0 && audio.seekable.end(audio.seekable.length - 1) >= t;
+        if (canSeek && !audio.paused && audio.readyState >= 2 && Math.abs(audio.currentTime - t) > 0.25) {
+          try { audio.currentTime = t; } catch {}
+        }
+        if (t >= DURATION) { t = DURATION; setPlaying(false); }
+        sync();
+      }
+      requestAnimationFrame(tick);
+    };
+    sync();
+    requestAnimationFrame(tick);
+  }
+</script>
+</body>
+</html>

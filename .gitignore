@@ -7,3 +7,7 @@ next-env.d.ts
 .DS_Store
 .env*.local
 .vercel
+
+# demo: raw captures and renders
+demo/assets/
+demo/out/
