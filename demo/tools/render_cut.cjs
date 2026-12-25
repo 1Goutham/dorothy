@@ -16,6 +16,7 @@ async function worker() {
   await p.goto(url + "?export"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
   while (jobs.length) {
     const a = jobs.shift(), f = file(a);
+    if (fs.existsSync(f)) { done++; continue; } // delete a chunk to render it again
     const ff = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "15", "-threads", "1", "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", f + ".part.mp4"], { stdio: ["pipe", "inherit", "inherit"] });
     for (let i = a; i < Math.min(TOTAL, a + CH); i++) {
       const d = await p.evaluate(([t, s]) => window.renderFrameJPEG(t, 0.96, "auto", s), [i / FPS, SHUTTER]);

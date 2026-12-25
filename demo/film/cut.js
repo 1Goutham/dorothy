@@ -272,7 +272,7 @@ export async function createFilm(stage, { exportMode = false } = {}) {
     d.position.set(DX + (i - 2) * 0.7, DY, -DR + 0.0); box.add(d); drums.push(d);
   }
   const LABELS = ["Emergency", "Mental health, 24×7", "Free legal aid"];
-  const lab = drum(3.46, 0.8, 12, (x, k) => { if (k % 1 === 0) { x.fillStyle = k % 3 === 0 ? "#ff5a4e" : "#ff5a4e"; x.font = "500 104px Poppins"; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText(LABELS[k % 3], -590, 6); } }, 1260, 152, new THREE.Vector2(LY, 0.36));
+  const lab = drum(3.46, 0.8, 12, (x, k) => { if (k < 3) { x.fillStyle = "#ff5a4e"; x.font = "500 104px Poppins"; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText(LABELS[k], -590, 6); } }, 1260, 152, new THREE.Vector2(LY, 0.36));
   lab.position.set(DX, LY, -0.8); box.add(lab);
   const btn = new THREE.Group(); btn.position.set(1.86, 0.38, 0.05); box.add(btn);
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.52, 0.08, 72), new THREE.MeshPhysicalMaterial({ color: 0xd2cec6, roughness: 0.3, metalness: 0.5 })); collar.rotation.x = Math.PI / 2; btn.add(collar);
@@ -280,6 +280,10 @@ export async function createFilm(stage, { exportMode = false } = {}) {
   const print = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ transparent: true, map: cv(800, 200, (x) => { x.fillStyle = "#1a1a1a"; x.font = "600 96px Poppins"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("Call", 400, 100); }) })); print.position.set(1.86, -0.78, 0.053); box.add(print);
   const NUM = [[10, 10, 1, 1, 2], [1, 4, 4, 1, 6], [1, 5, 1, 0, 0]];
   const pitch = 2 * Math.PI / FACES;
+
+  // until the phone has passed, the counter exists only on the side it has uncovered
+  const cut = new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e4); renderer.localClippingEnabled = true;
+  box.traverse((o) => { if (o.material) o.material.clippingPlanes = [cut]; });
 
   /* ============ 7 · overlays in pixels: the red disc, the mark, the wordmark ============ */
   const discU = { uC: { value: new THREE.Vector2(W / 2, H / 2) }, uR: { value: 0 }, uK: { value: 0 }, uFill: { value: 0 } };
@@ -380,6 +384,9 @@ export async function createFilm(stage, { exportMode = false } = {}) {
       phone.visible = raw < 1 || i < 3;
       const near = i === 3 ? Math.sin(Math.PI * Math.min(1, raw * 1.1)) : Math.sin(Math.PI * raw) * 0.32;
       phone.position.set(lerp(a, b, k) + (right ? 1 : -1) * hold * 0.06, 0, near * 4.0);
+      if (i === 3) { // swing out toward us first, then cross as one full-height shutter
+        const c0 = seg(raw, 0.3, 1), c = c0 * c0 * (3 - 2 * c0); phone.position.set(lerp(lerp(a, 2.15, io3(seg(raw, 0, 0.32))), -2.9, c), 0, 4.4 * io3(seg(raw, 0, 0.32)));
+      }
       const face = (x) => (x > 0 ? -0.42 : 0.42);
       phone.rotation.set(0, lerp(i === 0 ? 0.42 : face(a), face(b), k) + (right ? 1 : -1) * Math.PI * 2 * k + hold * 0.07 * (right ? 1 : -1), 0);
       const chat = (n) => n === 1; // the screen changes while its back is turned
@@ -387,7 +394,8 @@ export async function createFilm(stage, { exportMode = false } = {}) {
       camera.updateMatrixWorld(); phone.updateMatrixWorld();
       const [sx] = px(phone.position);
       bgU.uA.value.copy(RED); bgU.uB.value.copy(RED); bgU.uV.value = 0.55;
-      if (i === 3) { bgU.uB.value.copy(PAPER); bgU.uX.value = sx; }
+      if (i === 3) { bgU.uB.value.copy(PAPER); bgU.uX.value = raw < 0.32 ? 1e5 : sx;
+        const d = va.copy(phone.position).sub(camera.position); cut.normal.set(-d.z, 0, d.x).normalize(); cut.constant = -cut.normal.dot(camera.position); }
       words.forEach((w, n) => {
         const isNew = n === i, isOld = n === i - 1; if (!isNew && !isOld) return;
         w.m.visible = true; w.m.position.set((n === 1 ? 1.45 : -1.25) + (t - PASS[n][1]) * (n === 1 ? 0.05 : -0.05), 0, 0);
@@ -399,8 +407,8 @@ export async function createFilm(stage, { exportMode = false } = {}) {
 
     /* 6: paper world, the counter */
     if (t >= PASS[3][0] && t < DIVE2[1]) {
-      box.visible = true;
-      const inn = o5(seg(t, 13.85, 14.9));
+      box.visible = t > PASS[3][0] + 0.32 * (PASS[3][1] - PASS[3][0]); if (t >= PASS[3][1]) cut.constant = 1e4;
+      const inn = o5(seg(t, 13.9, 14.95));
       if (t >= PASS[3][1]) { bgU.uA.value.copy(PAPER); bgU.uB.value.copy(PAPER); bgU.uV.value = 0.6; }
       const drift = t - 14.2;
       box.position.set(lerp(3.4, 0, inn), 0, lerp(-3, 0, inn));
